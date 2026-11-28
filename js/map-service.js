@@ -73,6 +73,9 @@ class HillGuardMapService {
   }
 
   getVehicles() {
+    if (window.hillguardStore && window.hillguardStore.getVisibleVehicles) {
+      return window.hillguardStore.getVisibleVehicles();
+    }
     if (window.hillguardStore && window.hillguardStore.state.vehicles) {
       return window.hillguardStore.state.vehicles;
     }
@@ -266,6 +269,11 @@ class HillGuardMapService {
 
     // 3. Render Two-Wheeler Markers
     vehicles.forEach(veh => {
+      // Guard: do not render at (0, 0) or if GPS fix is unavailable
+      if (!veh.coords || veh.gpsValid === false || (veh.coords.lat === 0 && veh.coords.lng === 0)) {
+        return;
+      }
+
       const isSelected = veh.vehicleId === this.selectedVehicleId;
       const isAccident = veh.status === 'Accident Detected';
       const iconUrl = this.getMotorcycleSvgUrl(veh.status, isSelected);
@@ -311,7 +319,7 @@ class HillGuardMapService {
     }
     if (!this.selectedVehicleId || !this.googleMap) return;
     const veh = this.getVehicles().find(v => v.vehicleId === this.selectedVehicleId);
-    if (!veh) return;
+    if (!veh || !veh.coords || veh.gpsValid === false || (veh.coords.lat === 0 && veh.coords.lng === 0)) return;
 
     const nearest = window.findNearestLoraReceiver ? window.findNearestLoraReceiver(veh.coords) : null;
     if (nearest && nearest.receiver) {
@@ -489,6 +497,11 @@ class HillGuardMapService {
 
     // 3. Render Two-Wheeler Markers
     vehicles.forEach(veh => {
+      // Guard: do not render at (0, 0) or if GPS fix is unavailable
+      if (!veh.coords || veh.gpsValid === false || (veh.coords.lat === 0 && veh.coords.lng === 0)) {
+        return;
+      }
+
       const isSelected = veh.vehicleId === this.selectedVehicleId;
       const statusClass = veh.status === 'Accident Detected' ? 'accident' : (veh.status === 'Warning' ? 'warning' : 'normal');
 
@@ -552,7 +565,7 @@ class HillGuardMapService {
     }
     if (!this.selectedVehicleId || !this.leafletMap) return;
     const veh = this.getVehicles().find(v => v.vehicleId === this.selectedVehicleId);
-    if (!veh) return;
+    if (!veh || !veh.coords || veh.gpsValid === false || (veh.coords.lat === 0 && veh.coords.lng === 0)) return;
 
     const nearest = window.findNearestLoraReceiver ? window.findNearestLoraReceiver(veh.coords) : null;
     if (nearest && nearest.receiver) {
@@ -635,6 +648,7 @@ class HillGuardMapService {
   buildVehiclePopupHtml(veh) {
     const isAccident = veh.status === 'Accident Detected';
     const isWarning = veh.status === 'Warning';
+    const hasGps = Boolean(veh.coords && veh.gpsValid !== false && (veh.coords.lat !== 0 || veh.coords.lng !== 0));
     let badgeBg = '#DCFCE7';
     let badgeColor = '#16A34A';
     if (isAccident) {
@@ -645,11 +659,11 @@ class HillGuardMapService {
       badgeColor = '#D97706';
     }
 
-    const nearest = window.findNearestLoraReceiver ? window.findNearestLoraReceiver(veh.coords) : null;
+    const nearest = hasGps && window.findNearestLoraReceiver ? window.findNearestLoraReceiver(veh.coords) : null;
     const loraText = veh.receivingLora
       ? `${veh.receivingLora.receiverId} (${veh.receivingLora.signalRssi})`
-      : (nearest ? `${nearest.receiver.id} (${nearest.estimatedRssi})` : 'LORA-RX-01');
-    const nearestHosp = window.findNearestHospital ? window.findNearestHospital(veh.coords, this.getStations()) : null;
+      : (nearest ? `${nearest.receiver.id} (${nearest.estimatedRssi})` : 'ESP32 LoRa 433 MHz');
+    const nearestHosp = hasGps && window.findNearestHospital ? window.findNearestHospital(veh.coords, this.getStations()) : null;
 
     return `
       <div style="font-family: Inter, sans-serif; font-size: 12px; min-width: 240px; padding: 2px;">
@@ -661,10 +675,10 @@ class HillGuardMapService {
         </div>
         <div style="font-weight: 600; color: #334155; font-size: 11px; margin-bottom: 4px;">${veh.model}</div>
         <div style="font-size: 11px; color: #0F172A; font-weight: 600; margin-bottom: 5px;">
-          📍 ${veh.location}
+          📍 ${hasGps ? veh.location : '<span style="color: #DC2626; font-weight: 700;">GPS FIX UNAVAILABLE</span>'}
         </div>
         <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 6px 8px; font-size: 11px; line-height: 1.45;">
-          <div><b>Lat/Lng:</b> <span style="font-family: monospace; color: #2563EB;">${veh.coords.lat.toFixed(5)}°N, ${veh.coords.lng.toFixed(5)}°E</span></div>
+          ${hasGps ? `<div><b>Lat/Lng:</b> <span style="font-family: monospace; color: #2563EB;">${veh.coords.lat.toFixed(5)}°N, ${veh.coords.lng.toFixed(5)}°E</span></div>` : `<div><b>GPS:</b> <span style="color: #DC2626; font-weight: 700;">GPS FIX UNAVAILABLE</span></div>`}
           <div><b>LoRa RX:</b> <span style="font-family: monospace; color: #6D28D9;">${loraText}</span></div>
           ${nearestHosp ? `<div><b>Hospital:</b> <span style="color: #1D4ED8; font-weight: 700;">${nearestHosp.hospital.name} (${nearestHosp.distanceText})</span></div>` : ''}
           ${veh.incidentId ? `<div><b>Incident:</b> <span style="font-family: monospace; color: #DC2626; font-weight: 700;">${veh.incidentId}</span></div>` : ''}
@@ -688,6 +702,14 @@ class HillGuardMapService {
 
     this.invalidateSize();
     this.refreshAllMarkers();
+
+    const hasGps = Boolean(vehicle.coords && vehicle.gpsValid !== false && (vehicle.coords.lat !== 0 || vehicle.coords.lng !== 0));
+    if (!hasGps) {
+      if (window.hillguardStore) {
+        window.hillguardStore.showToast(`Selected ${vehicleId}: GPS FIX UNAVAILABLE (Waiting for GPS fix). Telemetry shown in right panel.`);
+      }
+      return;
+    }
 
     const targetCoords = vehicle.coords;
 

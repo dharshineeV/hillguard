@@ -6,11 +6,41 @@
 function renderTopBar(container) {
   const store = window.hillguardStore;
   const stats = store.getSummaryStats();
-  const receivers = store.state.loraReceivers || [];
-  const onlineRxCount = receivers.filter(r => r.status === 'Online').length;
+  const hw = store.state.hardware || {};
   const isKeyActive = window.globalMapService && window.globalMapService.apiKey;
   const isMuted = window.tacticalAudio ? window.tacticalAudio.isMuted : false;
   const isSidebarCollapsed = Boolean(store.state.sidebarCollapsed);
+
+  // Connection status formatting
+  const isRxConnected = Boolean(hw.receiverConnected);
+  const isWaitingData = Boolean(hw.waitingForData);
+  const gpsStatus = hw.gpsStatus || 'Waiting for Data';
+  const portName = hw.activePort ? ` (${hw.activePort})` : '';
+
+  let rxStatusText = isRxConnected ? `Receiver Connected${portName}` : 'Receiver Disconnected';
+  let rxDotColor = isRxConnected ? '#16A34A' : '#DC2626';
+  let rxPillBg = isRxConnected ? '#F0FDF4' : '#FEF2F2';
+  let rxBorderColor = isRxConnected ? '#BBF7D0' : '#FECACA';
+  let rxTextColor = isRxConnected ? '#15803D' : '#DC2626';
+
+  let gpsDotColor = '#94A3B8';
+  let gpsPillBg = '#F8FAFC';
+  let gpsBorderColor = '#E2E8F0';
+  let gpsTextColor = '#475569';
+
+  if (gpsStatus === 'GPS Available') {
+    gpsDotColor = '#16A34A';
+    gpsPillBg = '#F0FDF4';
+    gpsBorderColor = '#BBF7D0';
+    gpsTextColor = '#15803D';
+  } else if (gpsStatus === 'GPS Unavailable') {
+    gpsDotColor = '#DC2626';
+    gpsPillBg = '#FEF2F2';
+    gpsBorderColor = '#FECACA';
+    gpsTextColor = '#DC2626';
+  }
+
+  const currentMode = hw.mode || 'auto';
 
   container.innerHTML = `
     <header class="top-bar">
@@ -46,12 +76,39 @@ function renderTopBar(container) {
         </span>
       </div>
 
-      <!-- Right: Simulator, Sound Toggle, Receiver Status, API Config -->
+      <!-- Right: Hardware Statuses, Mode Switch, Simulator, Sound Toggle -->
       <div class="top-bar-right">
+
+        <!-- Mode Toggle Pill (Hardware vs Demo) -->
+        <button id="btn-top-mode" class="status-pill" style="cursor: pointer; background: ${currentMode === 'hardware' ? '#F0FDF4' : '#FAF5FF'}; border-color: ${currentMode === 'hardware' ? '#86EFAC' : '#E9D5FF'}; color: ${currentMode === 'hardware' ? '#15803D' : '#6B21A8'}; font-weight: 700;" title="Click to toggle: Hardware Only (live ESP32 packets only) vs Demo Mode">
+          <span>${currentMode === 'hardware' ? '📡' : '⚙'}</span>
+          <span>${currentMode === 'hardware' ? 'Mode: Hardware Only (Live)' : (currentMode === 'demo' ? 'Mode: Demo' : 'Mode: Auto')}</span>
+        </button>
+
+        <!-- Receiver Connection Status -->
+        <button id="btn-top-receiver" class="status-pill" style="cursor: pointer; background: ${rxPillBg}; border-color: ${rxBorderColor}; color: ${rxTextColor};" title="ESP32 SX1278 LoRa Receiver (USB Serial @ 115200 baud) — Click to view Device Status">
+          <span class="status-dot" style="background-color: ${rxDotColor};"></span>
+          <span style="font-weight: 700;">${rxStatusText}</span>
+        </button>
+
+        <!-- Waiting for Accident Data indicator (if connected but no alerts yet) -->
+        ${isRxConnected && isWaitingData ? `
+          <div class="status-pill" style="background: #EFF6FF; border-color: #BFDBFE; color: #1D4ED8;" title="ESP32 receiver listening on 433 MHz SX1278">
+            <span class="status-dot" style="background-color: #2563EB; animation: pulse 1.5s infinite;"></span>
+            <span>Waiting for Accident Data</span>
+          </div>
+        ` : ''}
+
+        <!-- GPS Constellation Status Pill -->
+        <div class="status-pill" style="background: ${gpsPillBg}; border-color: ${gpsBorderColor}; color: ${gpsTextColor};" title="Vehicle NEO-6M GPS Status">
+          <span class="status-dot" style="background-color: ${gpsDotColor};"></span>
+          <span style="font-weight: 600;">${gpsStatus}</span>
+        </div>
+
         <!-- Simulate Incoming Crash Alert Button -->
-        <button id="btn-top-simulate" class="status-pill" style="cursor: pointer; background-color: #FEF2F2; border-color: #FCA5A5; color: #DC2626;" title="Trigger simulated two-wheeler crash alert with emergency siren">
+        <button id="btn-top-simulate" class="status-pill" style="cursor: pointer; background-color: #FEF2F2; border-color: #FCA5A5; color: #DC2626;" title="${currentMode === 'hardware' ? 'Hardware Mode Active — Waiting for ESP32 packets' : 'Trigger simulated two-wheeler crash alert with emergency siren'}">
           <span>🚨</span>
-          <span style="font-weight: 700;">Simulate Alert</span>
+          <span style="font-weight: 700;">${currentMode === 'hardware' ? 'Live Hardware' : 'Simulate Alert'}</span>
         </button>
 
         <!-- Audio Alert Sound Toggle -->
@@ -60,12 +117,6 @@ function renderTopBar(container) {
           <span style="font-size: 11px; font-weight: 600; color: ${isMuted ? '#94A3B8' : '#16A34A'};">
             ${isMuted ? 'Muted' : 'Sound On'}
           </span>
-        </button>
-
-        <!-- Receiver Connection Status -->
-        <button id="btn-top-receiver" class="status-pill" style="cursor: pointer;" title="Central LoRa 868.100 MHz Receiver (20 km Range) — Click to view Device Status">
-          <span class="status-dot"></span>
-          <span>LoRa RX: ${onlineRxCount > 0 ? 'Online (20 km)' : 'Offline'}</span>
         </button>
 
         <!-- Google Maps API Key Config Pill -->
@@ -83,6 +134,18 @@ function renderTopBar(container) {
       </div>
     </header>
   `;
+
+  // Attach mode toggle listener
+  const modeBtn = document.getElementById('btn-top-mode');
+  if (modeBtn) {
+    modeBtn.addEventListener('click', () => {
+      const modes = ['auto', 'hardware', 'demo'];
+      const nextIndex = (modes.indexOf(currentMode) + 1) % modes.length;
+      const nextMode = modes[nextIndex];
+      store.setHardwareMode(nextMode);
+      store.showToast(`Switched to ${nextMode.toUpperCase()} Mode.`);
+    });
+  }
 
   // Attach key config modal listener
   const keyBtn = document.getElementById('btn-config-key');

@@ -8,28 +8,28 @@
  */
 
 const HILLGUARD_CONFIG = {
-  region: "Kodaikanal Hill Station, Tamil Nadu, India",
-  center: { lat: 10.2375, lng: 77.4925 },
-  defaultZoom: 13,
+  region: "Thiruparankundram, Madurai, Tamil Nadu, India",
+  center: { lat: 9.8828, lng: 78.0725 },
+  defaultZoom: 14,
   focusZoom: 17,
   controlRoomName: "Emergency Response Center",
-  disclaimer: "DEMONSTRATION PROTOTYPE: Sample two-wheeler GPS coordinates for Kodaikanal hill-station emergency response."
+  disclaimer: "HILLGUARD – Smart Accident Detection & Emergency Alert System (Thiruparankundram Sector)"
 };
 
-// Single Central HILLGUARD LoRa Base Receiver covering Kodaikanal (20 km radius)
+// Central HILLGUARD LoRa Base Receiver covering Thiruparankundram (3 km range)
 const LORA_RECEIVERS = [
   {
     id: "LORA-RX-01",
-    name: "Coaker's Peak Master Receiver",
-    role: "Central Base Gateway (20 km Range)",
-    coords: { lat: 10.2315, lng: 77.4930 },
-    elevation: "2,155 m",
-    frequency: "868.100 MHz (IN865)",
+    name: "Thiruparankundram Master Base Receiver",
+    role: "Central Base Gateway (3 km Range)",
+    coords: { lat: 9.8828, lng: 78.0725 },
+    elevation: "185 m",
+    frequency: "433.000 MHz (SX1268)",
     rssi: "-68 dBm",
     snr: "+11.2 dB",
     satellites: "15 Sats (3D Fix)",
-    power: "Grid 230V + Solar + 98% LiFePO4",
-    coverageRadiusMeters: 20000,
+    power: "Grid 230V + Solar + LiFePO4",
+    coverageRadiusMeters: 3000,
     status: "Online"
   }
 ];
@@ -210,61 +210,43 @@ const EXTRA_CRASH_LOCATIONS = [
   }
 ];
 
-// Emergency Response Stations in Kodaikanal (Hospitals, Police & Fire)
+// Emergency Response Stations in Thiruparankundram & Madurai (Hospitals, Police & Fire)
 const EMERGENCY_STATIONS = [
   {
     id: "STN-HOSP-01",
-    name: "Kodaikanal Govt. Hospital (Trauma Center)",
+    name: "Thiruparankundram Government Hospital",
     type: "Hospital Emergency Base",
-    coords: { lat: 10.2355, lng: 77.4912 },
-    address: "Hospital Road, Kodaikanal",
-    contact: "+91 4542 240212 / 108",
+    coords: { lat: 9.8835, lng: 78.0760 },
+    address: "Main Road, Thiruparankundram, Madurai",
+    contact: "+91 452 2482222 / 108",
     availableAmbulances: 2
   },
   {
     id: "STN-HOSP-02",
-    name: "Van Allen Hospital, Kodaikanal",
+    name: "Government Rajaji Hospital (Madurai Trauma HQ)",
     type: "Hospital Emergency Base",
-    coords: { lat: 10.2335, lng: 77.4835 },
-    address: "Observatory Road, Near Coaker's Walk",
-    contact: "+91 4542 241273 / 108",
-    availableAmbulances: 1
-  },
-  {
-    id: "STN-HOSP-03",
-    name: "Perumalmalai Primary Health Centre",
-    type: "Hospital Clinic & First-Aid",
-    coords: { lat: 10.2605, lng: 77.5150 },
-    address: "SH-156 Perumalmalai Ghat Junction",
-    contact: "+91 4542 240415 / 108",
-    availableAmbulances: 1
+    coords: { lat: 9.9252, lng: 78.1250 },
+    address: "Panagal Road, Madurai",
+    contact: "+91 452 2532535 / 108",
+    availableAmbulances: 6
   },
   {
     id: "STN-POL-01",
-    name: "Kodaikanal Town Police HQ",
+    name: "Thiruparankundram Police Station",
     type: "Police Station",
-    coords: { lat: 10.2341, lng: 77.4880 },
-    address: "Bazaar Road, Kodaikanal",
-    contact: "+91 4542 240222 / 100",
+    coords: { lat: 9.8812, lng: 78.0715 },
+    address: "Sannathi Street, Thiruparankundram",
+    contact: "+91 452 2482240 / 100",
     availablePatrols: 3
   },
   {
     id: "STN-FIRE-01",
-    name: "Tamil Nadu Fire & Mountain Rescue Station",
+    name: "Tamil Nadu Fire & Rescue Station (Thiruparankundram)",
     type: "Fire & Rescue Station",
-    coords: { lat: 10.2310, lng: 77.4850 },
-    address: "Observatory Road Junction",
-    contact: "+91 4542 240101 / 101",
+    coords: { lat: 9.8845, lng: 78.0695 },
+    address: "Bypass Road, Thiruparankundram",
+    contact: "+91 452 2482101 / 101",
     availableRescueUnits: 2
-  },
-  {
-    id: "STN-POL-02",
-    name: "Ghat Road Police Checkpost (Dum Dum Parai)",
-    type: "Highway Checkpost",
-    coords: { lat: 10.2150, lng: 77.5120 },
-    address: "SH-156 KM 8 Ghat Entry",
-    contact: "+91 4542 240310",
-    availablePatrols: 1
   }
 ];
 

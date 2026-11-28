@@ -26,12 +26,14 @@ function renderVehicleInfoPanel(container) {
   const isWarning = vehicle.status === 'Warning';
   const isNormal = vehicle.status === 'Normal';
 
-  const nearestLora = window.findNearestLoraReceiver ? window.findNearestLoraReceiver(vehicle.coords) : null;
-  const rxId = vehicle.receivingLora ? vehicle.receivingLora.receiverId : (nearestLora ? nearestLora.receiver.id : 'LORA-RX-01');
-  const rxName = vehicle.receivingLora ? vehicle.receivingLora.receiverName : (nearestLora ? nearestLora.receiver.name : "Coaker's Peak Master");
-  const rxRssi = vehicle.receivingLora ? vehicle.receivingLora.signalRssi : (nearestLora ? nearestLora.estimatedRssi : '-68 dBm');
-  const rxDist = vehicle.receivingLora ? vehicle.receivingLora.distanceKm : (nearestLora ? `${nearestLora.distanceKm} km` : '1.0 km');
-  const nearestHospital = window.findNearestHospital ? window.findNearestHospital(vehicle.coords, store.state.emergencyStations) : null;
+  const hasGps = Boolean(vehicle.coords && vehicle.gpsValid !== false && (vehicle.coords.lat !== 0 || vehicle.coords.lng !== 0));
+
+  const nearestLora = hasGps && window.findNearestLoraReceiver ? window.findNearestLoraReceiver(vehicle.coords) : null;
+  const rxId = vehicle.receivingLora ? vehicle.receivingLora.receiverId : (nearestLora ? nearestLora.receiver.id : 'ESP32-LORA-RX');
+  const rxName = vehicle.receivingLora ? vehicle.receivingLora.receiverName : (nearestLora ? nearestLora.receiver.name : "ESP32 433MHz LoRa Gateway");
+  const rxRssi = vehicle.receivingLora ? vehicle.receivingLora.signalRssi : (nearestLora ? nearestLora.estimatedRssi : '-75 dBm');
+  const rxDist = vehicle.receivingLora ? vehicle.receivingLora.distanceKm : (nearestLora ? `${nearestLora.distanceKm} km` : 'Direct USB Link');
+  const nearestHospital = hasGps && window.findNearestHospital ? window.findNearestHospital(vehicle.coords, store.state.emergencyStations) : null;
 
   let statusBadge = `<span class="badge badge-normal">● Normal</span>`;
   if (isAccident) {
@@ -82,17 +84,23 @@ function renderVehicleInfoPanel(container) {
         </div>
       ` : ''}
 
-      <!-- Location Description (Prominently Positioned) -->
-      <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 10px 12px;">
-        <div style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 4px;">
-          Current GPS Location
+      <!-- Location Description (Prominently Positioned with GPS Fix Validation) -->
+      <div style="background-color: ${hasGps ? '#F8FAFC' : '#FEF2F2'}; border: 1px solid ${hasGps ? '#E2E8F0' : '#FECACA'}; border-radius: 4px; padding: 10px 12px;">
+        <div style="font-size: 11px; font-weight: 700; color: ${hasGps ? '#475569' : '#DC2626'}; text-transform: uppercase; margin-bottom: 4px;">
+          ${hasGps ? 'Current GPS Location' : 'Satellite Positioning Status'}
         </div>
-        <div style="font-size: 12px; font-weight: 700; color: #0F172A;">
-          📍 ${vehicle.location}
+        <div style="font-size: 12px; font-weight: 700; color: ${hasGps ? '#0F172A' : '#DC2626'};">
+          📍 ${hasGps ? vehicle.location : '<span style="color: #DC2626; font-weight: 800;">GPS FIX UNAVAILABLE</span>'}
         </div>
-        <div style="font-size: 11px; color: #2563EB; font-family: var(--font-mono); margin-top: 3px; font-weight: 600;">
-          ${vehicle.coords.lat.toFixed(5)}° N, ${vehicle.coords.lng.toFixed(5)}° E (${vehicle.elevation})
-        </div>
+        ${hasGps ? `
+          <div style="font-size: 11px; color: #2563EB; font-family: var(--font-mono); margin-top: 3px; font-weight: 600;">
+            ${vehicle.coords.lat.toFixed(5)}° N, ${vehicle.coords.lng.toFixed(5)}° E (${vehicle.elevation || 'Hill Sector'})
+          </div>
+        ` : `
+          <div style="font-size: 11px; color: #991B1B; margin-top: 3px;">
+            ⚠️ Vehicle in tunnel, dense tree canopy, or searching for satellite lock. Coordinates not plotted at (0, 0).
+          </div>
+        `}
         <div style="font-size: 11px; color: #64748B; margin-top: 4px;">
           ${vehicle.notes}
         </div>
@@ -108,7 +116,7 @@ function renderVehicleInfoPanel(container) {
         </div>
         <div style="font-weight: 600; color: #0F172A;">${rxName}</div>
         <div style="color: #4C1D95; font-family: var(--font-mono); margin-top: 2px;">
-          RSSI: <b>${rxRssi}</b> • Dist: <b>${rxDist}</b> • Max Range: <b>20 km</b>
+          RSSI: <b>${rxRssi}</b> • Dist: <b>${rxDist}</b> • Band: <b>433 MHz SX1278</b>
         </div>
       </div>
 
@@ -129,7 +137,11 @@ function renderVehicleInfoPanel(container) {
             Tel: <b class="font-mono">${nearestHospital.hospital.contact}</b> • Ambulances: <b>${nearestHospital.hospital.availableAmbulances || 1}</b>
           </div>
         </div>
-      ` : ''}
+      ` : (hasGps ? '' : `
+        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 8px 12px; font-size: 11px; color: #64748B;">
+          🏥 <i>Nearest hospital distance requires a valid GPS fix.</i>
+        </div>
+      `)}
 
       <!-- Core Specification Table -->
       <div>
@@ -148,15 +160,25 @@ function renderVehicleInfoPanel(container) {
             </tr>
             <tr>
               <th>GPS Latitude</th>
-              <td class="font-mono" style="color: #2563EB;">${vehicle.coords.lat.toFixed(5)}° N</td>
+              <td class="font-mono" style="color: ${hasGps ? '#2563EB' : '#DC2626'}; font-weight: ${hasGps ? '400' : '700'};">
+                ${hasGps ? `${vehicle.coords.lat.toFixed(5)}° N` : '<span style="color: #DC2626; font-weight: 700;">GPS FIX UNAVAILABLE</span>'}
+              </td>
             </tr>
             <tr>
               <th>GPS Longitude</th>
-              <td class="font-mono" style="color: #2563EB;">${vehicle.coords.lng.toFixed(5)}° E</td>
+              <td class="font-mono" style="color: ${hasGps ? '#2563EB' : '#DC2626'}; font-weight: ${hasGps ? '400' : '700'};">
+                ${hasGps ? `${vehicle.coords.lng.toFixed(5)}° E` : '<span style="color: #DC2626; font-weight: 700;">GPS FIX UNAVAILABLE</span>'}
+              </td>
+            </tr>
+            <tr>
+              <th>GPS Fix Status</th>
+              <td class="font-mono" style="color: ${hasGps ? '#16A34A' : '#DC2626'}; font-weight: 700;">
+                ${hasGps ? '● 3D FIX (LOCKED)' : '▲ GPS FIX UNAVAILABLE'}
+              </td>
             </tr>
             <tr>
               <th>Elevation</th>
-              <td class="font-mono">${vehicle.elevation}</td>
+              <td class="font-mono">${vehicle.elevation || (hasGps ? '2,100 m' : 'N/A')}</td>
             </tr>
             ${nearestHospital ? `
               <tr>
@@ -202,7 +224,7 @@ function renderVehicleInfoPanel(container) {
       ${vehicle.impactTelemetry ? `
         <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 10px 12px;">
           <div style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 6px;">
-            Impact Sensor Telemetry
+            ESP32 LoRa Sensor Telemetry
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">
             <div>
@@ -214,12 +236,20 @@ function renderVehicleInfoPanel(container) {
               <b style="color: #D97706; font-size: 13px;">${vehicle.impactTelemetry.rolloverAngle}</b>
             </div>
             <div>
+              <span style="color: #64748B;">Rollover Status:</span><br/>
+              <b style="color: ${vehicle.impactTelemetry.rolloverStatus === 'YES' ? '#DC2626' : '#16A34A'}; font-size: 13px;">${vehicle.impactTelemetry.rolloverStatus || 'NO'}</b>
+            </div>
+            <div>
               <span style="color: #64748B;">Pre-Crash Speed:</span><br/>
               <b>${vehicle.impactTelemetry.preCrashSpeed}</b>
             </div>
             <div>
-              <span style="color: #64748B;">Distress Mesh:</span><br/>
-              <b style="color: #6D28D9;">${rxId} (868 MHz)</b>
+              <span style="color: #64748B;">LoRa RSSI:</span><br/>
+              <b style="color: #16A34A; font-family: var(--font-mono);">${vehicle.impactTelemetry.signalRssi}</b>
+            </div>
+            <div>
+              <span style="color: #64748B;">GPS Lock:</span><br/>
+              <b style="color: ${hasGps ? '#16A34A' : '#DC2626'};">${vehicle.impactTelemetry.gpsFixText || (hasGps ? 'Valid 3D Fix' : 'GPS FIX UNAVAILABLE')}</b>
             </div>
           </div>
         </div>
@@ -312,6 +342,10 @@ function renderVehicleInfoPanel(container) {
 
   if (reCenterBtn) {
     reCenterBtn.addEventListener('click', () => {
+      if (!hasGps) {
+        store.showToast(`GPS FIX UNAVAILABLE for ${vehicle.vehicleId}. No satellite coordinates to center.`);
+        return;
+      }
       if (window.globalMapService) {
         window.globalMapService.zoomToVehicle(vehicle.vehicleId);
       }

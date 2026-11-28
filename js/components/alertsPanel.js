@@ -5,7 +5,7 @@
 
 function renderAlertsPanel(container) {
   const store = window.hillguardStore;
-  const vehicles = store.state.vehicles;
+  const vehicles = store.getVisibleVehicles ? store.getVisibleVehicles() : store.state.vehicles;
   const selectedId = store.state.selectedVehicleId;
 
   // Filter two-wheelers with alert or warning status and sort Accidents before Warnings
@@ -39,7 +39,9 @@ function renderAlertsPanel(container) {
       <div class="alerts-list">
         ${alertVehicles.length === 0 ? `
           <div style="padding: 16px; text-align: center; color: #64748B; font-size: 11px;">
-            No active emergencies detected on hill roads.
+            ${(store.state.hardware && store.state.hardware.mode === 'hardware') 
+              ? '⚡ Hardware Mode Active: Waiting for live ESP32 LoRa transmitter packets (demo accidents hidden)...' 
+              : 'No active emergencies detected on hill roads.'}
           </div>
         ` : alertVehicles.map(veh => {
           const isAccident = veh.status === 'Accident Detected';
